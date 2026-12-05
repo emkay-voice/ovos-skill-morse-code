@@ -1,0 +1,20 @@
+{
+  "skill_id": "ovos-skill-morse-code.emkay-voice",
+  "source": "https://github.com/emkay-voice/ovos-skill-morse-code",
+  "package_name": "ovos-skill-morse-code",
+  "pip_spec": "ovos-skill-morse-code",
+  "license": "Apache-2.0",
+  "author": "emkay-voice",
+  "name": "Morsekod",
+  "description": "Kodar text till morsekod, spelad som genererade pip. Helt offline, inget spelas in.",
+  "examples": [
+    "hur säger man SOS på morse",
+    "spela hello world på morse"
+  ],
+  "tags": [
+    "morse code",
+    "novelty",
+    "ham radio"
+  ],
+  "icon": "https://raw.githubusercontent.com/emkay-voice/ovos-skill-morse-code/main/icon.png"
+}

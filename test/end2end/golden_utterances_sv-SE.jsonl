@@ -1,0 +1,3 @@
+{"skill_id": "ovos-skill-morse-code.emkay-voice", "utterance": "hur säger man hej världen på morse", "lang": "sv-SE", "intent_label": "play_morse", "machine_generated": true, "needs_manual": true}
+{"skill_id": "ovos-skill-morse-code.emkay-voice", "utterance": "spela sos som morse", "lang": "sv-SE", "intent_label": "play_morse", "machine_generated": true, "needs_manual": true}
+{"skill_id": "ovos-skill-morse-code.emkay-voice", "utterance": "spela ovos på morsekod", "lang": "sv-SE", "intent_label": "play_morse", "machine_generated": true, "needs_manual": true}
