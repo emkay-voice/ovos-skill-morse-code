@@ -1,4 +1,4 @@
-# <img src='icon.png' card_color='#40A0DB' width='50' height='50' style='vertical-align:bottom'/> Morse Code
+# <img src='https://raw.githubusercontent.com/emkay-voice/ovos-skill-morse-code/main/icon.png' card_color='#40A0DB' width='50' height='50' style='vertical-align:bottom'/> Morse Code
 
 Encodes text to International Morse Code, played as generated audible
 beeps - "how do you say SOS in morse" beeps out `... --- ...`. Same
@@ -48,7 +48,7 @@ pip install ovos-skill-morse-code
 
 ## Development
 
-See [DEVELOPMENT.md](DEVELOPMENT.md).
+See [DEVELOPMENT.md](https://github.com/emkay-voice/ovos-skill-morse-code/blob/main/DEVELOPMENT.md).
 
 ## Category
 **Utility**
