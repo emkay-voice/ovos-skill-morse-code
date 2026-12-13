@@ -39,7 +39,7 @@ representation, not amateur-radio-accurate speed.
 
 ## On a screen
 
-On a device with a screen (Emkay, a Mark II, any OVOS GUI) the code is shown as well as played. Asked as an intent, the text is at the top and each character gets a round tile with its dots and dashes, the letter underneath, using the stock `SYSTEM_grid` template. Played through OCP ("play hello world in morse"), the whole text and its code become the now-playing picture. Everything is drawn as SVG on the fly, so nothing is downloaded.
+On a device with a screen (Emkay, a Mark II, any OVOS GUI) the code is shown as well as played. Asked as an intent, a signalling lamp flashes with the beeps over the text's characters and their dots and dashes, each character lit while it is sent – drawn in step with the sound, and left on the screen a while afterwards (the stock `SYSTEM_ImageFrame` template; a GUI that doesn't animate SVG shows the characters and their code). Played through OCP ("play hello world in morse"), the whole text and its code become the now-playing picture. Everything is drawn as SVG on the fly, so nothing is downloaded.
 
 ## Install
 ```bash
