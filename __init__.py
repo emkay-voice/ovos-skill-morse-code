@@ -139,9 +139,9 @@ SKILL_ROOT = Path(__file__).resolve().parent
 # ON A SCREEN (issue #5): the code is drawn as SVG - dots as circles,
 # dashes as bars - and sent as data: URIs, so nothing is shipped or
 # fetched and any GUI with the stock OVOS templates can show it. The
-# intent shows SYSTEM_grid, a round tile per character with its dots
-# and dashes inside and the letter underneath. Through OCP the whole
-# text becomes the now-playing picture instead (morse_sheet()).
+# intent shows a signalling lamp that flashes with the beeps over the
+# characters, each lit while it is sent (morse_signal()). Through OCP the
+# whole text becomes the now-playing picture instead (morse_sheet()).
 SCREEN_SECONDS = 60
 _DOT_R = 10
 _DASH_W = 54
@@ -171,14 +171,6 @@ def _symbols(pattern, x, cy):
     return "".join(shapes)
 
 
-def morse_tile(pattern):
-    """One character's dots and dashes centred in a square tile."""
-    side = max(200, _symbols_width(pattern) + 60)
-    x = (side - _symbols_width(pattern)) / 2
-    return _svg_uri(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side} {side}">'
-                    f'<g fill="#ffffff">{_symbols(pattern, x, side / 2)}</g></svg>')
-
-
 def morse_sheet(text):
     """The whole text as one picture: a row per character, the letter
     on the left and its code on the right, kept inside the circle a
@@ -199,6 +191,94 @@ def morse_sheet(text):
         parts.append(_symbols(pattern, left + 50, cy))
     return _svg_uri(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side} {side}">'
                     f'<g fill="#ffffff">{"".join(parts)}</g></svg>')
+
+
+def timeline(patterns):
+    """When each tone sounds and each character is sent, in milliseconds
+    from the start - the same timing as _generate_morse_wav(), so a picture
+    can keep step with the sound. ([(on, off), ...], [(start, end), ...]
+    per character, word gaps left out) and the total length."""
+    tones, chars, t = [], [], 0
+    for i, pattern in enumerate(patterns):
+        if pattern == "WORD_GAP":
+            t += INTER_WORD_GAP_MS
+            continue
+        start = t
+        for j, symbol in enumerate(pattern):
+            length = DOT_MS if symbol == "." else DASH_MS
+            tones.append((t, t + length))
+            t += length
+            if j < len(pattern) - 1:
+                t += INTRA_CHAR_GAP_MS
+        chars.append((start, t))
+        if i < len(patterns) - 1 and patterns[i + 1] != "WORD_GAP":
+            t += INTER_CHAR_GAP_MS
+    return tones, chars, t
+
+
+def _steps(windows, total, on, off):
+    """SMIL values/keyTimes for something that is `on` in the windows (ms)
+    and `off` otherwise, over `total` ms (calcMode discrete)."""
+    times, values = [0.0], [off]
+    for a, b in windows:
+        times += [a / total, b / total]
+        values += [on, off]
+    pairs = sorted(dict(zip(times, values)).items())
+    return ";".join(v for _, v in pairs), ";".join(f"{k:.4f}" for k, _ in pairs)
+
+
+#: what a signal page looks like
+_LAMP_OFF, _LAMP_ON = "#3a2f12", "#ffd23f"
+_LETTER, _LETTER_NOW = "#9aa3b5", "#ffd23f"
+_PER_ROW = 6
+
+
+def morse_signal(text):
+    """The text sent as a signalling lamp would (issue #5): a big lamp that
+    flashes with the beeps, and every character with its dots and dashes,
+    lit while it is sent - SVG animated in step with the sound (SMIL, so
+    the browser plays it without any script; a GUI that doesn't animate
+    shows the characters and their code). Returns (data URI, seconds)."""
+    rows_of = [c for c in text.lower() if c in MORSE_CODE]
+    tones, chars, total = timeline(text_to_morse(text))
+    total = max(total, 1)
+    dur = f"{total / 1000:.3f}s"
+    cell, row_h, top = 175, 120, 230
+    rows = (len(rows_of) + _PER_ROW - 1) // _PER_ROW or 1
+    width = cell * min(_PER_ROW, max(1, len(rows_of))) + 60
+    width = max(width, 500)
+    height = top + rows * row_h + 20
+    lamp_values, lamp_times = _steps(tones, total, _LAMP_ON, _LAMP_OFF)
+    parts = [f'<rect width="{width}" height="{height}" fill="#0b1020"/>',
+             f'<circle cx="{width / 2}" cy="110" r="78" fill="{_LAMP_OFF}" stroke="#6b5a1e" stroke-width="6">'
+             f'<animate attributeName="fill" dur="{dur}" calcMode="discrete" fill="freeze" '
+             f'values="{lamp_values}" keyTimes="{lamp_times}"/></circle>']
+    used = cell * min(_PER_ROW, len(rows_of))
+    for n, (char, window) in enumerate(zip(rows_of, chars)):
+        row, col = divmod(n, _PER_ROW)
+        in_row = min(_PER_ROW, len(rows_of) - row * _PER_ROW)
+        x0 = (width - cell * in_row) / 2 + col * cell
+        y = top + row * row_h
+        pattern = MORSE_CODE[char]
+        values, times = _steps([window], total, _LETTER_NOW, _LETTER)
+        dots, x = [], 0
+        for symbol in pattern:                       # half size: five dashes fit a cell
+            if symbol == ".":
+                dots.append(f'<circle cx="{x + 5}" cy="0" r="5"/>')
+                x += 10
+            else:
+                dots.append(f'<rect x="{x}" y="-5" width="27" height="10" rx="5"/>')
+                x += 27
+            x += 7
+        x -= 7
+        parts.append(f'<g fill="{_LETTER}"><animate attributeName="fill" dur="{dur}" calcMode="discrete" '
+                     f'fill="freeze" values="{values}" keyTimes="{times}"/>'
+                     f'<text x="{x0 + cell / 2}" y="{y + 40}" text-anchor="middle" font-family="sans-serif" '
+                     f'font-weight="bold" font-size="46">{char.upper()}</text>'
+                     f'<g transform="translate({x0 + (cell - x) / 2},{y + 78})">{"".join(dots)}</g></g>')
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+           f'width="{width}" height="{height}">{"".join(parts)}</svg>')
+    return _svg_uri(svg), total / 1000
 
 
 class MorseCode(OVOSCommonPlaybackSkill):
@@ -252,9 +332,13 @@ class MorseCode(OVOSCommonPlaybackSkill):
         self.play_audio(_tone_path_for_text(text), instant=True)
 
     def _show_code(self, text):
-        """The text as the title, a tile per character: its dots and
-        dashes in the circle, the character underneath."""
+        """A signalling lamp that flashes with the beeps, and the text's
+        characters with their dots and dashes, each lit while it is sent
+        (issue #5) - on the screen a while after the sound has ended."""
+        image, seconds = morse_signal(text)
         self.gui["title"] = text
-        self.gui["items"] = [{"image": morse_tile(MORSE_CODE[c]), "title": c.upper()}
-                             for c in text.lower() if c in MORSE_CODE]
-        self.gui.show_page("SYSTEM_grid", override_idle=SCREEN_SECONDS)
+        self.gui["image"] = image
+        self.gui["caption"] = ""
+        self.gui["fill"] = "PreserveAspectFit"
+        self.gui["background_color"] = "#0b1020"
+        self.gui.show_page("SYSTEM_ImageFrame", override_idle=int(seconds) + SCREEN_SECONDS)

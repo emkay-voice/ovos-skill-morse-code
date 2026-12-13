@@ -1,4 +1,4 @@
-"""The code on a screen (issue #5): dots and dashes with the letters underneath."""
+"""The code on a screen (issue #5): a signalling lamp in step with the beeps, and the sheet."""
 import base64
 import re
 from unittest.mock import MagicMock
@@ -23,28 +23,40 @@ def _viewbox_side(svg):
     return float(w)
 
 
-def test_tile_draws_the_pattern():
-    assert _shapes(_svg(morse_skill.morse_tile("-.-."))) == "-.-."
+def test_the_signal_keeps_step_with_the_sound(tmp_path):
+    """The picture's timeline is the sound's: the same length as the wav."""
+    import wave
+    patterns = morse_skill.text_to_morse("sos sos")
+    tones, chars, total = morse_skill.timeline(patterns)
+    path = tmp_path / "x.wav"
+    morse_skill._generate_morse_wav(path, patterns)
+    with wave.open(str(path)) as w:
+        assert abs(w.getnframes() / w.getframerate() * 1000 - total) < 2
+    assert len(tones) == 18 and len(chars) == 6
+    assert tones[0] == (0, morse_skill.DOT_MS) and chars[0][1] == tones[2][1]
 
 
-def test_tile_fits_five_dashes():
-    svg = _svg(morse_skill.morse_tile("-----"))
-    side = _viewbox_side(svg)
-    xs = [float(x) for x in re.findall(r'<rect x="([\d.]+)"', svg)]
-    assert xs[0] > 0 and xs[-1] + morse_skill._DASH_W < side
+def test_the_signal_draws_every_character_and_a_lamp():
+    uri, seconds = morse_skill.morse_signal("sos 1")
+    svg = _svg(uri)
+    assert re.findall(r">([A-Z0-9])</text>", svg) == ["S", "O", "S", "1"]
+    # the background and the lamp, then the characters' dots and dashes
+    assert _shapes(svg)[2:] == "..." + "---" + "..." + ".----"
+    assert svg.count("<animate ") == 5                                     # the lamp and four characters
+    assert abs(seconds - morse_skill.timeline(morse_skill.text_to_morse("sos 1"))[2] / 1000) < 0.001
 
 
-def test_intent_shows_a_tile_per_character(skill):
+def test_intent_shows_the_signal(skill):
     skill.play_audio = MagicMock()
     message = MagicMock()
     message.data = {"text": "sos 1"}
     skill.handle_play_morse(message)
 
     data = dict(c.args for c in skill.gui.__setitem__.call_args_list)
-    assert data["title"] == "sos 1"
-    assert [i["title"] for i in data["items"]] == ["S", "O", "S", "1"]
-    assert [_shapes(_svg(i["image"])) for i in data["items"]] == ["...", "---", "...", ".----"]
-    skill.gui.show_page.assert_called_once_with("SYSTEM_grid", override_idle=morse_skill.SCREEN_SECONDS)
+    assert data["title"] == "sos 1" and data["image"].startswith("data:image/svg+xml;base64,")
+    _, seconds = morse_skill.morse_signal("sos 1")
+    skill.gui.show_page.assert_called_once_with("SYSTEM_ImageFrame",
+                                                override_idle=int(seconds) + morse_skill.SCREEN_SECONDS)
 
 
 def test_nothing_encodable_shows_nothing(skill):
